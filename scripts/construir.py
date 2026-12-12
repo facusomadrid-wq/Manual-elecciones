@@ -8,6 +8,7 @@ Salida:
 Uso:  python3 scripts/construir.py
 """
 import base64
+import hashlib
 import json
 import re
 import shutil
@@ -22,7 +23,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 CONT = RAIZ / "contenido"
 WEB = RAIZ / "web"
 DOCS = RAIZ / "docs"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 # --------------------------------------------------------------------------- utilidades
 SIGLAS = {
@@ -250,6 +251,24 @@ def texto_plano(html):
 
 
 # --------------------------------------------------------------------------- construcción
+def meta_csp(html, single):
+    """Política de seguridad de contenido (CSP) en <meta>: solo se ejecutan los scripts del propio manual.
+    Los <script> en línea se autorizan por su huella SHA-256 (se calcula aquí, con el contenido final).
+    Estilos en línea permitidos: el contenido y las herramientas usan atributos style="…".
+    Web: todo del mismo sitio. Un solo archivo: nada de fuera (imágenes y fuentes van incrustadas en data:)."""
+    huellas = " ".join(
+        "'sha256-%s'" % base64.b64encode(hashlib.sha256(m.group(1).encode("utf-8")).digest()).decode()
+        for m in re.finditer(r"<script>(.*?)</script>", html, re.S))
+    if single:
+        partes = ["default-src 'none'", "script-src " + huellas, "style-src 'unsafe-inline'",
+                  "img-src data: blob:", "font-src data:"]
+    else:
+        partes = ["default-src 'self'", ("script-src 'self' " + huellas).strip(), "style-src 'self' 'unsafe-inline'",
+                  "img-src 'self' data: blob:", "font-src 'self'", "connect-src 'self'", "manifest-src 'self'", "worker-src 'self'"]
+    partes += ["object-src 'none'", "base-uri 'none'", "form-action 'none'"]
+    return '<meta http-equiv="Content-Security-Policy" content="%s">' % "; ".join(partes)
+
+
 def main():
     meta = json.loads((WEB / "datos/capitulos.json").read_text(encoding="utf-8"))
     glos = json.loads((WEB / "datos/glosario.json").read_text(encoding="utf-8"))
@@ -354,6 +373,7 @@ def main():
         out = out.replace("<!--SCRIPTS-->", scripts)
         out = out.replace("%VERSION%", VERSION)
         out = out.replace("<!--PWA-->", "" if single else '<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icono-192.png"><link rel="apple-touch-icon" href="icons/icono-192.png">')
+        out = out.replace("<!--CSP-->", meta_csp(out, single))
         return out, css_full, datos_js
 
     # --- versión web (multiarchivo)
