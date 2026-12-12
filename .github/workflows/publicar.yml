@@ -25,6 +25,7 @@ jobs:
       - run: pip install markdown-it-py mdit-py-plugins beautifulsoup4
       - run: node --test web/pruebas/calculadoras.test.js
       - run: python3 scripts/construir.py
+      - run: node --test web/pruebas/csp.test.js
       - uses: actions/upload-pages-artifact@v3
         with: { path: docs }
   publicar:
