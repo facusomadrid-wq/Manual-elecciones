@@ -377,6 +377,8 @@ def main():
         return out, css_full, datos_js
 
     # --- versión web (multiarchivo)
+    # Los .md de docs/ (p. ej. REVISION_PLAZOS.md) son documentación escrita a mano: se conservan.
+    conservar = {p.name: p.read_text(encoding="utf-8") for p in DOCS.glob("*.md")} if DOCS.exists() else {}
     if DOCS.exists():
         shutil.rmtree(DOCS)
     (DOCS / "assets").mkdir(parents=True)
@@ -400,6 +402,8 @@ def main():
     sw = (WEB / "sw.js").read_text(encoding="utf-8").replace("%VERSION%", VERSION)
     (DOCS / "sw.js").write_text(sw, encoding="utf-8")
     (DOCS / ".nojekyll").write_text("", encoding="utf-8")
+    for nombre, texto in conservar.items():
+        (DOCS / nombre).write_text(texto, encoding="utf-8")
     pdf = RAIZ / "sindicato-uso-manual-electoral-2022-2026-w.pdf"
     if pdf.exists():
         shutil.copy(pdf, DOCS / "manual-original.pdf")
